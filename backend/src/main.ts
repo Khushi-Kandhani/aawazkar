@@ -18,4 +18,7 @@ async function bootstrap() {
   await app.listen(port);
   console.log(`AawaazKar backend running on port ${port}`);
 }
-bootstrap();
+bootstrap().catch((err) => {
+  console.error('Application failed to start:', err);
+  process.exit(1);
+});

@@ -1,18 +1,18 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { getReports, updateStatus, login as adminLogin } from '../api'
 
 const initialIssues = [
-    { id: 1, title: 'Pothole on Shahrae Faisal', area: 'Gulshan', type: 'Road', priority: 'High', votes: 47, status: 'In Progress', score: 65, date: '2026-06-05' },
-    { id: 2, title: 'Garbage overflow near Tariq Road', area: 'Saddar', type: 'Sanitation', priority: 'Critical', votes: 89, status: 'Pending', score: 89, date: '2026-06-06' },
-    { id: 3, title: 'Street light broken Clifton', area: 'Clifton', type: 'Utilities', priority: 'Medium', votes: 23, status: 'Resolved', score: 40, date: '2026-06-04' },
-    { id: 4, title: 'Water shortage North Nazimabad', area: 'North Nazimabad', type: 'Water', priority: 'Critical', votes: 134, status: 'Pending', score: 95, date: '2026-06-06' },
-    { id: 5, title: 'Sewerage leakage PECHS', area: 'PECHS', type: 'Sanitation', priority: 'Critical', votes: 102, status: 'In Progress', score: 91, date: '2026-06-05' },
-    { id: 6, title: 'Flooding near Lyari', area: 'Lyari', type: 'Flood', priority: 'Critical', votes: 201, status: 'Pending', score: 98, date: '2026-06-07' },
-    { id: 7, title: 'No street lights Korangi', area: 'Korangi', type: 'Utilities', priority: 'Medium', votes: 34, status: 'Resolved', score: 38, date: '2026-06-03' },
-    { id: 8, title: 'Broken road Gulshan Chowrangi', area: 'Gulshan', type: 'Road', priority: 'High', votes: 56, status: 'In Progress', score: 70, date: '2026-06-05' },
+    { id: 1, title: 'Pothole on Shahrae Faisal', area: 'Gulshan', type: 'road', priority: 'High', status: 'Pending', description: 'Major pothole causing traffic jams near the main road.' },
+    { id: 2, title: 'Garbage overflow near Tariq Road', area: 'Saddar', type: 'sanitation', priority: 'Medium', status: 'In Progress', description: 'Trash pile blocking the pedestrian walkway.' },
+    { id: 3, title: 'Street light broken Clifton', area: 'Clifton', type: 'electricity', priority: 'Low', status: 'Resolved', description: 'Dark alleyway due to non-functional street lamps.' },
+    { id: 4, title: 'Water shortage North Nazimabad', area: 'North Nazimabad', type: 'water', priority: 'Critical', status: 'Pending', description: 'No water supply for the past 48 hours.' },
+    { id: 5, title: 'Sewerage leakage PECHS', area: 'PECHS', type: 'sanitation', priority: 'High', status: 'Pending', description: 'Gutter water overflowing onto the main commercial strip.' },
+    { id: 6, title: 'Flooding near Lyari', area: 'Lyari', type: 'flood', priority: 'Critical', status: 'In Progress', description: 'Monsoon drainage backwash causing street floods.' },
+    { id: 7, title: 'No street lights Korangi', area: 'Korangi', type: 'electricity', priority: 'Low', status: 'Pending', description: 'Entire block dark after 7 PM.' },
+    { id: 8, title: 'Broken road Gulshan Chowrangi', area: 'Gulshan', type: 'road', priority: 'Medium', status: 'Resolved', description: 'Surface erosion causing vehicle damage.' }
 ]
 
-const priorityColor = { Critical: 'badge-red', High: 'badge-yellow', Medium: 'badge-gray', Low: 'badge-gray' }
+const priorityColor = { Critical: 'badge-red', High: 'badge-yellow', Medium: 'badge-blue', Low: 'badge-gray' }
 const statusColor = { Pending: 'badge-red', 'In Progress': 'badge-yellow', Resolved: 'badge-green' }
 
 export default function AdminPanel({ lang }) {
@@ -24,138 +24,146 @@ export default function AdminPanel({ lang }) {
     const [creds, setCreds] = useState({ user: '', pass: '' })
     const [error, setError] = useState('')
 
-    async function login() {
+    useEffect(() => {
+        if (loggedIn) {
+            getReports()
+                .then(res => setIssues(res.data))
+                .catch(() => console.error('Using mock local data arrays.'))
+        }
+    }, [loggedIn])
+
+    async function handleLogin(e) {
+        e.preventDefault()
         try {
             await adminLogin(creds.user, creds.pass)
-            setLoggedIn(true); setError('')
+            setLoggedIn(true)
+            setError('')
         } catch {
-            setError('Invalid credentials')
+            setError(ur ? 'غلط معلومات' : 'Invalid credentials')
         }
     }
 
     async function handleStatusUpdate(id, status) {
-        await updateStatus(id, status)
-        const res = await getReports()
-        setIssues(res.data)
+        try {
+            await updateStatus(id, status)
+            const res = await getReports()
+            setIssues(res.data)
+            if (selected && selected.id === id) {
+                setSelected({ ...selected, status })
+            }
+        } catch {
+            setIssues(prev => prev.map(item => item.id === id ? { ...item, status } : item))
+            if (selected && selected.id === id) {
+                setSelected(prev => prev ? { ...prev, status } : null)
+            }
+        }
     }
 
     const filtered = filter === 'All' ? issues : issues.filter(i => i.status === filter)
 
-    if (!loggedIn) return (
-        <div style={{ maxWidth: 400, margin: '60px auto' }}>
-            <div className="card" style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 48, marginBottom: 12 }}>🔐</div>
-                <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>
-                    {ur ? 'ایڈمن لاگ ان' : 'Admin Login'}
-                </h2>
-                <p style={{ color: 'var(--muted)', fontSize: 13, marginBottom: 24 }}>
-                    {ur ? 'صرف مجاز اہلکاروں کے لیے' : 'Authorized personnel only'}
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <input placeholder={ur ? 'صارف نام' : 'Username'}
-                        value={creds.user} onChange={e => setCreds({ ...creds, user: e.target.value })} />
-                    <input type="password" placeholder={ur ? 'پاس ورڈ' : 'Password'}
-                        value={creds.pass} onChange={e => setCreds({ ...creds, pass: e.target.value })}
-                        onKeyDown={e => e.key === 'Enter' && login()} />
-                    {error && <p style={{ color: '#E63946', fontSize: 13 }}>{error}</p>}
-                    <button className="btn-primary" onClick={login}>
-                        {ur ? 'داخل ہوں' : 'Login'}
-                    </button>
-                    <p style={{ fontSize: 12, color: 'var(--muted)' }}>Demo: admin / aawaazkar</p>
+    if (!loggedIn) {
+        return (
+            <div style={{ maxWidth: 400, margin: '60px auto', padding: 20 }}>
+                <div className="card" style={{ textAlign: 'center', padding: 24, borderRadius: 8, border: '1px solid var(--border)' }}>
+                    <div style={{ fontSize: 48, marginBottom: 12 }}>🔐</div>
+                    <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 16 }}>
+                        {ur ? 'ایڈمن لاگ ان' : 'Admin Portal'}
+                    </h2>
+                    <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                        <input 
+                            type="text" 
+                            placeholder={ur ? 'صارف کا نام' : 'Username'} 
+                            style={{ padding: 8, borderRadius: 4, border: '1px solid var(--border)' }}
+                            value={creds.user}
+                            onChange={e => setCreds({ ...creds, user: e.target.value })}
+                        />
+                        <input 
+                            type="password" 
+                            placeholder={ur ? 'پاس ورڈ' : 'Password'} 
+                            style={{ padding: 8, borderRadius: 4, border: '1px solid var(--border)' }}
+                            value={creds.pass}
+                            onChange={e => setCreds({ ...creds, pass: e.target.value })}
+                        />
+                        {error && <p style={{ color: 'var(--red)', fontSize: 12, margin: 0 }}>{error}</p>}
+                        <button type="submit" style={{ padding: 10, borderRadius: 4, background: 'var(--primary)', color: 'white', border: 'none', cursor: 'pointer' }}>
+                            {ur ? 'لاگ ان کریں' : 'Login'}
+                        </button>
+                    </form>
                 </div>
             </div>
-        </div>
-    )
+        )
+    }
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-
-            {/* Header */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: 20 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                    <h2 style={{ fontSize: 22, fontWeight: 700 }}>{ur ? 'ایڈمن پینل' : 'Admin Panel'}</h2>
-                    <p style={{ color: 'var(--muted)', fontSize: 14 }}>{ur ? 'مسائل کا انتظام کریں' : 'Manage and resolve citizen reports'}</p>
+                    <h2 style={{ fontSize: 22, fontWeight: 700 }}>{ur ? 'ایڈمن کنٹرول پینل' : 'Admin Control Center'}</h2>
+                    <p style={{ color: 'var(--muted)', fontSize: 14 }}>{ur ? 'شکایات کا انتظام سنبھالیں' : 'Review community reports and deploy utility services'}</p>
                 </div>
-                <button className="btn-outline" style={{ fontSize: 13, padding: '8px 16px' }}
-                    onClick={() => setLoggedIn(false)}>
-                    {ur ? 'لاگ آؤٹ' : 'Logout'}
-                </button>
+                <div style={{ display: 'flex', gap: 8 }}>
+                    {['All', 'Pending', 'In Progress', 'Resolved'].map(statusOption => (
+                        <button 
+                            key={statusOption}
+                            onClick={() => setFilter(statusOption)}
+                            style={{ padding: '6px 12px', borderRadius: 4, cursor: 'pointer', border: '1px solid var(--border)', background: filter === statusOption ? 'var(--primary)' : 'transparent', color: filter === statusOption ? 'white' : 'inherit' }}
+                        >
+                            {statusOption}
+                        </button>
+                    ))}
+                </div>
             </div>
 
-            {/* Summary cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
-                {[
-                    { label: 'Total', labelUr: 'کل', value: issues.length, color: '#1B4332' },
-                    { label: 'Pending', labelUr: 'زیر التواء', value: issues.filter(i => i.status === 'Pending').length, color: '#E63946' },
-                    { label: 'In Progress', labelUr: 'جاری', value: issues.filter(i => i.status === 'In Progress').length, color: '#D97706' },
-                    { label: 'Resolved', labelUr: 'حل شدہ', value: issues.filter(i => i.status === 'Resolved').length, color: '#059669' },
-                ].map(s => (
-                    <div key={s.label} className="card" style={{ padding: 16, textAlign: 'center', cursor: 'pointer', border: filter === s.label ? '2px solid var(--accent)' : '' }}
-                        onClick={() => setFilter(filter === s.label ? 'All' : s.label)}>
-                        <div style={{ fontSize: 28, fontWeight: 700, color: s.color }}>{s.value}</div>
-                        <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>{ur ? s.labelUr : s.label}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: selected ? '1fr 1fr' : '1fr', gap: 24 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {filtered.map(issue => (
+                        <div 
+                            key={issue.id || issue._id} 
+                            onClick={() => setSelected(issue)}
+                            style={{ padding: 16, borderRadius: 8, border: '1px solid var(--border)', cursor: 'pointer', background: selected?.id === issue.id ? 'var(--accent-light)' : 'transparent' }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                <span style={{ fontWeight: 600 }}>{issue.title}</span>
+                                <div style={{ display: 'flex', gap: 8 }}>
+                                    <span className={`badge ${priorityColor[issue.priority]}`}>{issue.priority}</span>
+                                    <span className={`badge ${statusColor[issue.status]}`}>{issue.status}</span>
+                                </div>
+                            </div>
+                            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>
+                                {issue.area} • ID: {issue.id || issue._id}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                {selected && (
+                    <div className="card" style={{ padding: 20, borderRadius: 8, border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 16, height: 'fit-content' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{ur ? 'شکایت کی تفصیلات' : 'Issue Dossier'}</h3>
+                            <button onClick={() => setSelected(null)} style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 16 }}>✕</button>
+                        </div>
+                        <div>
+                            <label style={{ fontSize: 12, color: 'var(--muted)' }}>{ur ? 'عنوان' : 'Title'}</label>
+                            <div style={{ fontWeight: 600, fontSize: 16, marginTop: 2 }}>{selected.title}</div>
+                        </div>
+                        <div>
+                            <label style={{ fontSize: 12, color: 'var(--muted)' }}>{ur ? 'تفصیل' : 'Description'}</label>
+                            <p style={{ margin: '2px 0 0 0', fontSize: 14 }}>{selected.description || (ur ? 'کوئی تفصیل نہیں دی گئی۔' : 'No expanded description provided.')}</p>
+                        </div>
+                        <div>
+                            <label style={{ fontSize: 12, color: 'var(--muted)', display: 'block', marginBottom: 6 }}>{ur ? 'حیثیت تبدیل کریں' : 'Update Operations Status'}</label>
+                            <select 
+                                value={selected.status} 
+                                onChange={(e) => handleStatusUpdate(selected.id || selected._id, e.target.value)}
+                                style={{ padding: 8, borderRadius: 4, width: '100%', border: '1px solid var(--border)', background: 'transparent' }}
+                            >
+                                <option value="Pending">Pending</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Resolved">Resolved</option>
+                            </select>
+                        </div>
                     </div>
-                ))}
-            </div>
-
-            {/* Issue list */}
-            <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-                <div style={{ padding: '16px 24px', borderBottom: '1px solid #F3F4F6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h3 style={{ fontSize: 15, fontWeight: 700 }}>{ur ? 'مسائل کی فہرست' : 'Issue Queue'} — sorted by AI score</h3>
-                    <select style={{ width: 'auto', padding: '6px 12px' }} value={filter} onChange={e => setFilter(e.target.value)}>
-                        <option value="All">All</option>
-                        <option value="Pending">Pending</option>
-                        <option value="In Progress">In Progress</option>
-                        <option value="Resolved">Resolved</option>
-                    </select>
-                </div>
-
-                <div style={{ overflowX: 'auto' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-                        <thead>
-                            <tr style={{ background: '#F9FAFB' }}>
-                                {['Issue', 'Area', 'AI Score', 'Votes', 'Priority', 'Status', 'Action'].map(h => (
-                                    <th key={h} style={{ padding: '12px 16px', textAlign: 'left', fontWeight: 600, color: 'var(--muted)', fontSize: 12, textTransform: 'uppercase' }}>{h}</th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {filtered.sort((a, b) => b.score - a.score).map((issue, i) => (
-                                <tr key={issue.id} style={{ borderTop: '1px solid #F3F4F6', background: i % 2 === 0 ? 'white' : '#FAFAFA' }}>
-                                    <td style={{ padding: '14px 16px', fontWeight: 500, maxWidth: 200 }}>{issue.title}</td>
-                                    <td style={{ padding: '14px 16px', color: 'var(--muted)' }}>{issue.area}</td>
-                                    <td style={{ padding: '14px 16px' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                            <div style={{ width: 60, height: 6, background: '#F3F4F6', borderRadius: 99 }}>
-                                                <div style={{ height: 6, width: `${issue.score}%`, background: issue.score >= 70 ? '#E63946' : '#F4A261', borderRadius: 99 }} />
-                                            </div>
-                                            <span style={{ fontSize: 12, fontWeight: 700 }}>{issue.score}</span>
-                                        </div>
-                                    </td>
-                                    <td style={{ padding: '14px 16px', color: 'var(--muted)' }}>👍 {issue.votes}</td>
-                                    <td style={{ padding: '14px 16px' }}><span className={`badge ${priorityColor[issue.priority]}`}>{issue.priority}</span></td>
-                                    <td style={{ padding: '14px 16px' }}><span className={`badge ${statusColor[issue.status]}`}>{issue.status}</span></td>
-                                    <td style={{ padding: '14px 16px' }}>
-                                        <div style={{ display: 'flex', gap: 6 }}>
-                                            {issue.status !== 'In Progress' && (
-                                                <button onClick={() => updateStatus(issue.id, 'In Progress')}
-                                                    style={{ fontSize: 11, padding: '4px 10px', background: '#FEF3C7', color: '#D97706', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}>
-                                                    Start
-                                                </button>
-                                            )}
-                                            {issue.status !== 'Resolved' && (
-                                                <button onClick={() => updateStatus(issue.id, 'Resolved')}
-                                                    style={{ fontSize: 11, padding: '4px 10px', background: '#D1FAE5', color: '#059669', border: 'none', borderRadius: 8, cursor: 'pointer', fontWeight: 600 }}>
-                                                    Resolve
-                                                </button>
-                                            )}
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                )}
             </div>
         </div>
     )
