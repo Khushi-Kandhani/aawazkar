@@ -1,6 +1,20 @@
 version: '3.8'
 
 services:
+  # 1. The PostgreSQL Database Engine Service
+  postgres-db:
+    image: postgres:15-alpine
+    container_name: aawaazkar-db
+    ports:
+      - "5433:5432" # <-- FIXED: Host port changed to 5433 to avoid the local Windows conflict!
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=aawaazkar
+      - POSTGRES_DB=aawaazkar
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+
+  # 2. The NestJS Backend Service (Internally communicates via the service name bridge)
   backend:
     build:
       context: ./backend
@@ -8,10 +22,24 @@ services:
       - "5000:5000"
     environment:
       - NODE_ENV=development
+      - DB_TYPE=postgres
+      - DB_HOST=postgres-db
+      - DB_PORT=5432 # Keep this 5432; Docker containers talk to each other on the internal port!
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=aawaazkar
+      - DB_DATABASE=aawaazkar
+      - DATABASE_HOST=postgres-db
+      - DATABASE_PORT=5432
+      - DATABASE_USER=postgres
+      - DATABASE_PASSWORD=aawaazkar
+      - DATABASE_NAME=aawaazkar
     volumes:
       - ./backend:/usr/src/app
       - /usr/src/app/node_modules
+    depends_on:
+      - postgres-db
 
+  # 3. The React Frontend Web Interface App
   frontend:
     build:
       context: ./frontend
@@ -22,3 +50,6 @@ services:
       - /usr/src/app/node_modules
     depends_on:
       - backend
+
+volumes:
+  pg-data:
