@@ -7,7 +7,7 @@ on:
     branches: [ main, master ]
 
 jobs:
-  quality-assurance:
+  fullstack-qa:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout Code
@@ -17,13 +17,13 @@ jobs:
       uses: actions/setup-node@v4
       with:
         node-version: '20'
-        # We removed the cache: 'npm' line here!
+        cache: 'npm'
 
-    - name: Install Dependencies
-      run: npm install
+    # Installs dependencies for BOTH backend and frontend simultaneously via workspaces
+    - name: Install Monorepo Dependencies
+      run: npm ci
 
-    - name: Run Linters / Code Formatting Check
-      run: npm run lint --if-present
-
-    - name: Run Unit Tests
-      run: npm test --if-present
+    - name: Audit Backend & Frontend Code Quality
+      run: |
+        npm run lint --workspaces --if-present
+        npm test --workspaces --if-present

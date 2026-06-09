@@ -1,16 +1,24 @@
-services:
-  db:
-    image: postgres:15
-    container_name: aawaazkar_db
-    restart: always
-    environment:
-      POSTGRES_USER: aawaazkar
-      POSTGRES_PASSWORD: aawaazkar123
-      POSTGRES_DB: aawaazkar
-    ports:
-      - '5433:5432'
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+version: '3.8'
 
-volumes:
-  pgdata:
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=development
+    volumes:
+      - ./backend:/usr/src/app
+      - /usr/src/app/node_modules
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/usr/src/app
+      - /usr/src/app/node_modules
+    depends_on:
+      - backend
