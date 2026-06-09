@@ -17,9 +17,8 @@ jobs:
       uses: actions/setup-node@v4
       with:
         node-version: '20'
-        cache: 'npm'
+        # We removed the cache: 'npm' line here!
 
-    # Using npm install since a zip download might not have a clean package-lock.json yet
     - name: Install Dependencies
       run: npm install
 
