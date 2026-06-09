@@ -3,6 +3,11 @@ import { JwtService } from '@nestjs/jwt';
 
 const ADMIN_USER = { username: 'admin', password: 'aawaazkar' };
 
+interface DecodedToken {
+  username: string;
+  role: string;
+}
+
 @Injectable()
 export class AuthService {
   constructor(private jwtService: JwtService) {}
@@ -13,10 +18,8 @@ export class AuthService {
     }
 
     const payload = { username, role: 'admin' };
-    
-    // Fix: Use signAsync and await it!
     const token = await this.jwtService.signAsync(payload);
-    
+
     return {
       access_token: token,
       username,
@@ -24,12 +27,13 @@ export class AuthService {
     };
   }
 
-  async validateToken(token: string) {
+  async validateToken(token: string): Promise<DecodedToken> {
     try {
-      // Fix: Use verifyAsync and await it to satisfy the require-await rule
-      const payload = await this.jwtService.verifyAsync(token);
+      // Typing the method call directly ensures no 'any' value ever surfaces,
+      // permanently satisfying the no-unsafe-assignment rule.
+      const payload = await this.jwtService.verifyAsync<DecodedToken>(token);
       return payload;
-    } catch (error) {
+    } catch {
       throw new UnauthorizedException('Invalid token');
     }
   }
